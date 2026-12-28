@@ -15,6 +15,16 @@ const load = name => import(pathToFileURL(require.resolve(name)).href)
 const [{ Context }, { default: SystemPrompt }, { default: Tools }] = await Promise.all([
   load('@deepseek-ai/cordis'), load('@deepseek-ai/dsh-system-prompt'), load('@deepseek-ai/dsh-tools'),
 ])
+const { default: SessionData } = await load('@deepseek-ai/dsh-session-data-persisted')
+const { default: Projections } = await load('@deepseek-ai/dsh-session-projection')
+const Native = await load('@deepseek-ai/dsh-tool-registry-native')
+async function execute({ callId, name, arguments: args, agent, signal }) {
+  const { results } = await ctx.tools.execute({
+    calls: [{ type: 'tool-call', id: callId, name, arguments: JSON.stringify(args) }],
+    agent, signal,
+  })
+  return results[0].result
+}
 const directory = await mkdtemp(join(tmpdir(), 'ava-dsh-check-'))
 const ctx = new Context()
 const forks = []
@@ -23,18 +33,20 @@ const options = { roots: [directory], storageDir: join(directory, 'store') }
 let serial = 0
 const agent = { id: 'ava-verification-session', ctx }
 const invoke = async (name, args, caller = agent, signal = new AbortController().signal) => {
-  const result = await ctx.tools.execute({ callId: 'ava-check-' + ++serial, name, arguments: args, agent: caller, signal })
+  const result = await execute({ callId: 'ava-check-' + ++serial, name, arguments: args, agent: caller, signal })
   assert.equal(result.isError, false, JSON.stringify(result.content))
   return result.value
 }
 try {
   const file = join(directory, 'sales.csv')
   await writeFile(file, 'product,revenue\nA,4\nA,6\nB,3\n')
+  forks.push(await ctx.plugin(SessionData), await ctx.plugin(Projections))
   forks.push(await ctx.plugin(SystemPrompt))
   forks.push(await ctx.plugin(Tools))
+  forks.push(await ctx.plugin(Native))
   let runtime = await ctx.plugin(Plugin, options)
   forks.push(runtime)
-  const names = ctx.tools.schemas().map(tool => tool.name)
+  const names = ctx.tools.getAll().map(tool => tool.name)
   assert.equal(names.length, 6)
   assert.ok(names.includes('ava_query'))
   ctx.provide('webServer', { register(route) { routes.set(route.path, route); return () => routes.delete(route.path) } })
@@ -45,7 +57,7 @@ try {
     datasetId: opened.datasetId, sql: 'SELECT product, SUM(revenue) AS revenue FROM data GROUP BY product ORDER BY product',
   })
   assert.deepEqual(result.rows, [{ product: 'A', revenue: 10 }, { product: 'B', revenue: 3 }])
-  const denied = await ctx.tools.execute({
+  const denied = await execute({
     callId: 'ava-cross-session', name: 'ava_dataset_inspect', arguments: { datasetId: opened.datasetId },
     agent: { id: 'another-session', ctx }, signal: new AbortController().signal,
   })
@@ -78,7 +90,7 @@ try {
   await invoke('ava_dataset_open', { path: file })
   await runtime.dispose()
   forks.pop()
-  assert.deepEqual(ctx.tools.schemas(), [])
+  assert.deepEqual(ctx.tools.getAll(), [])
   assert.equal(routes.has(routePath), false)
   assert.deepEqual(await readdir(join(directory, 'store', 'sources')), [])
   runtime = await ctx.plugin(Plugin, options)
@@ -86,7 +98,7 @@ try {
   assert.equal((await fetchSnapshot()).results[0].rows[0].revenue, 10)
   const pending = await invoke('ava_dataset_open', { path: file })
   await ctx.parallel('agent/disposed', { agent })
-  const closed = await ctx.tools.execute({
+  const closed = await execute({
     callId: 'ava-after-disposal', name: 'ava_dataset_inspect', arguments: { datasetId: pending.datasetId },
     agent, signal: new AbortController().signal,
   })

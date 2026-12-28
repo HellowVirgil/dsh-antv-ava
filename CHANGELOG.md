@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 — 2026-12-28
+
+- Target DeepSeek Harness `0.4.0-rc.1` and React 19. Users of DSH `0.1.0-rc.8` or `0.2.1-rc.2` should keep AVA `0.3.2` and runtime `0.1.2`.
+- Render `ava` blocks through the native Markdown fence slot and keep partial source visible during streaming.
+- Release `dsh-antv-ava-runtime@0.2.0` with an exact dependency on `dsh-antv-ava@0.4.0`.
+- Verify tool registration, CSV and Excel queries, session isolation and snapshot replay against the new tool registry and session APIs.
+
 ## 0.3.2 — 2026-10-27
 
 - Publish runtime 0.1.2 to npm through its own Trusted Publisher in the same repository and release workflow.

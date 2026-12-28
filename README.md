@@ -34,26 +34,26 @@ Text and charts flow with the conversation. Supplied figures render progressivel
 
 | Component | Responsibility | Runtime |
 | --- | --- | --- |
-| `dsh-antv-ava` | Narrative, charts, tables and result replay | Node.js ≥20.11 |
-| Optional `dsh-antv-ava-runtime` | Session uploads, workspace files, AVA v4 / DuckDB queries and snapshots | Node.js ≥22.13 |
+| `dsh-antv-ava` | Narrative, charts, tables and result replay | Node.js 24.22.3–24.x / ≥26.13.1 |
+| Optional `dsh-antv-ava-runtime` | Session uploads, workspace files, AVA v4 / DuckDB queries and snapshots | Node.js 24.22.3–24.x / ≥26.13.1 |
 
 For visualization of supplied numbers, install the base plugin:
 
 ```bash
-dsh plugin --profile web add dsh-antv-ava@0.3.2 --ignore-scripts
+dsh plugin --profile web add dsh-antv-ava@0.4.0 --ignore-scripts
 ```
 
 To analyze pasted/uploaded files, also install the runtime:
 
 ```bash
-dsh plugin --profile web add dsh-antv-ava-runtime@0.1.2 --ignore-scripts
+dsh plugin --profile web add dsh-antv-ava-runtime@0.2.0 --ignore-scripts
 ```
 
 Both distributions are prebuilt. `--ignore-scripts` skips unused optional SSH accelerator builds pulled in by AVA and avoids pnpm 11 refusing an undeclared build.
 
-Both packages are published to npm from the same [GitHub Release](https://github.com/HellowVirgil/dsh-antv-ava/releases/tag/v0.3.2), using separate package-level Trusted Publishers. The runtime depends on the exact base protocol version; both plugins are enabled separately in the web profile. The release also retains the runtime archive and SHA256SUMS as an alternative distribution.
+Both packages are published to npm from the same [GitHub Release](https://github.com/HellowVirgil/dsh-antv-ava/releases/tag/v0.4.0), using separate package-level Trusted Publishers. The runtime depends on the exact base protocol version; both plugins are enabled separately in the web profile. The release also retains the runtime archive and SHA256SUMS as an alternative distribution.
 
-Tested with DSH `0.1.0-rc.8` and `0.2.1-rc.2`. Use `0.2.1-rc.2` for file upload support. Restart `dsh web` and refresh the browser after installation. On first access, open the complete login URL printed by DSH. AVA needs no additional model key: the existing DSH model plans the analysis.
+This release targets DSH `0.4.0-rc.1`, including file uploads. For DSH `0.1.0-rc.8` or `0.2.1-rc.2`, use AVA `0.3.2` with runtime `0.1.2`. Restart `dsh web` and refresh the browser after installation. On first access, open the complete login URL printed by DSH. AVA needs no additional model key: the existing DSH model plans the analysis.
 
 ## Usage
 
@@ -83,7 +83,7 @@ The model chooses narrative, charts, or both. Ask for a chart only when desired.
 - **Optional statistics:** legacy inline charts retain explicit AVA 3.4.1 pattern computation. Loading, resizing and theme changes never automatically run it.
 - **Bounded execution:** isolated processes, cancellation/deadlines, input/result limits, and explicit truncation notices.
 
-Charts use GPT-Vis 1.0.0. Legacy inline syntax retains its existing chart coverage; the new JSON/result-binding path supports line, bar, column, pie, scatter, histogram, waterfall and table. See the [runtime guide](https://github.com/HellowVirgil/dsh-antv-ava/blob/v0.3.2/runtime/README.md) for limits, configuration, storage and access rules.
+Charts use GPT-Vis 1.0.0. Legacy inline syntax retains its existing chart coverage; the new JSON/result-binding path supports line, bar, column, pie, scatter, histogram, waterfall and table. See the [runtime guide](https://github.com/HellowVirgil/dsh-antv-ava/blob/v0.4.0/runtime/README.md) for limits, configuration, storage and access rules.
 
 The current execution path uses the DSH Agent to write queries and AVA to compute them. Additional model-driven `analyze/recommend/suggest`, remote databases, multiple sources and Python execution are not integrated yet.
 
@@ -120,7 +120,7 @@ Additional entry points:
 | `ava answer` followed by JSON | Plugin-owned `schemaVersion: 1` document with results, value references and views |
 | `ava result <id>` | Replay a host-generated presentation snapshot; normally emitted directly from a tool result |
 
-Inline supplied snapshots are marked as having unverified execution provenance. When DSH 0.2 hides unknown language names behind a generic code-block banner, the compatibility adapter validates the AVA content before taking over. Explicit non-AVA language hints remain authoritative.
+Inline supplied snapshots are marked as having unverified execution provenance. DSH passes the `ava` language and streaming state directly to the renderer through `conversation.chat.markdown.fence`.
 
 ## Source development
 

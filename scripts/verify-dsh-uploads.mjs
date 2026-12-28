@@ -13,32 +13,52 @@ const require = createRequire(realpathSync(binary))
 const load = name => import(pathToFileURL(require.resolve(name)).href)
 const [
   { Context }, { default: SystemPrompt }, { default: Tools },
-  { default: Sessions, SessionId }, { default: Attachments },
+  { default: Sessions }, { SessionId }, { default: Attachments },
   { default: SessionQuery }, { createUserMessage },
 ] = await Promise.all([
   load('@deepseek-ai/cordis'), load('@deepseek-ai/dsh-system-prompt'), load('@deepseek-ai/dsh-tools'),
-  load('@deepseek-ai/dsh-session'), load('@deepseek-ai/dsh-attachment-local'),
+  load('@deepseek-ai/dsh-session-store'), load('@deepseek-ai/dsh-session'), load('@deepseek-ai/dsh-attachment-local'),
   load('@deepseek-ai/dsh-session-query-sqlite'), load('@deepseek-ai/dsh-llm'),
 ])
-assert.equal(typeof Attachments.prototype.readFileStream, 'function', 'This check requires DSH file attachments (tested on 0.2.1-rc.2)')
+assert.equal(typeof Attachments.prototype.readFileStream, 'function', 'This check requires DSH file attachments (tested on 0.4.0-rc.1)')
+const { default: SessionData } = await load('@deepseek-ai/dsh-session-data-persisted')
+const { default: Projections } = await load('@deepseek-ai/dsh-session-projection')
+const Native = await load('@deepseek-ai/dsh-tool-registry-native')
+async function execute({ callId, name, arguments: args, agent, signal }) {
+  const { results } = await ctx.tools.execute({
+    calls: [{ type: 'tool-call', id: callId, name, arguments: JSON.stringify(args) }],
+    agent, signal,
+  })
+  return results[0].result
+}
 const directory = await mkdtemp(join(tmpdir(), 'ava-dsh-upload-check-'))
 const ctx = new Context(), forks = []
 let serial = 0
 try {
   const launch = join(directory, 'launch'), workspace = join(directory, 'workspace'), storageDir = join(directory, 'runtime')
   await mkdir(launch); await mkdir(workspace)
+  forks.push(await ctx.plugin(SessionData), await ctx.plugin(Projections))
   forks.push(await ctx.plugin(SystemPrompt), await ctx.plugin(Tools), await ctx.plugin(Sessions))
+  forks.push(await ctx.plugin(Native))
   forks.push(await ctx.plugin(Attachments, { dshHome: join(directory, 'dsh-home') }))
   forks.push(await ctx.plugin(SessionQuery, { path: ':memory:', openAt: 'never' }))
   forks.push(await ctx.plugin(Plugin, { roots: [launch], storageDir }))
   const file = await ctx.attachments.saveFile({ name: 'sales.xlsx', data: await readFile(new URL('../tests/fixtures/sales.xlsx', import.meta.url)) })
-  const session = ctx.sessions.create(SessionId('ava-upload-owner'), { meta: { cwd: workspace } })
+  const createSession = async id => {
+    const data = await ctx.sessionData.create(SessionId(id), { cwd: workspace }, { signal: new AbortController().signal })
+    const session = ctx.sessions.prepare(data, { mode: 'create' })
+    const leave = ctx.sessions.enter(session)
+    forks.push({ dispose: leave })
+    ctx.sessions.announce(session)
+    return session
+  }
+  const session = await createSession('ava-upload-owner')
   session.append('user/message', createUserMessage({
     source: { kind: 'user' },
     content: [{ type: 'file', attachment: file }, { type: 'text', text: 'Analyze the uploaded sales workbook.' }],
   }), { surfaceOp: 'append' })
   const agent = { id: session.id, session, ctx }
-  const invoke = async (name, args, caller = agent) => ctx.tools.execute({
+  const invoke = async (name, args, caller = agent) => execute({
     callId: 'ava-upload-' + ++serial, name, arguments: args, agent: caller, signal: new AbortController().signal,
   })
   const success = async (name, args) => {
@@ -58,7 +78,7 @@ try {
   await writeFile(join(workspace, 'local.csv'), 'amount\n17\n')
   const local = await success('ava_dataset_open', { path: './local.csv' })
   assert.deepEqual((await success('ava_query', { datasetId: local.datasetId, sql: 'SELECT amount FROM data' })).rows, [{ amount: 17 }])
-  const foreign = ctx.sessions.create(SessionId('ava-upload-other'), { meta: { cwd: workspace } })
+  const foreign = await createSession('ava-upload-other')
   for (const input of [{ path: ctx.attachments.fileHostPath(file) }, { attachmentId: file.attachmentId }]) {
     const denied = await invoke('ava_dataset_open', input, { id: foreign.id, session: foreign, ctx })
     assert.equal(denied.isError, true, 'An unrelated session must not inherit the attachment grant')

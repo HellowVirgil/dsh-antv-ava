@@ -1,25 +1,33 @@
-/** DSH browser entry: registry renderer when available, DOM fallback otherwise. */
+/** DSH browser entry: use the chat markdown slot on DSH 0.4. */
 import type { Context } from '@deepseek-ai/cordis'
-import * as primitives from '@deepseek-ai/dsh-client-ui-primitives'
-import type { Key, ReactNode } from 'react'
+import type { MarkdownDelegateFenceInfo } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { ReactNode } from 'react'
 import { installDomFenceRenderer } from './dom-fence.tsx'
-import { renderAvaFence, type AvaFenceContext } from './fence-render.tsx'
+import { renderAvaFence, renderAvaFenceNode, type AvaFenceContext } from './fence-render.tsx'
 import { ensureAvaStyles } from './styles.ts'
 
-type FenceExtension = {
-  registerFenceRenderer?: (
-    language: string,
-    renderer: (raw: string, key: Key, context?: AvaFenceContext) => ReactNode,
-  ) => () => void
+const slot = 'conversation.chat.markdown.fence'
+type FenceProps = MarkdownDelegateFenceInfo & { children?: ReactNode }
+interface FenceSlots {
+  inject(name: typeof slot, mount: () => () => void): () => void
+  register(options: { name: typeof slot; key: string; id: string }, layer: (props: FenceProps) => ReactNode): () => void
 }
 
-export function apply(_ctx: Context): () => void {
+export const inject = ['slots']
+
+export function AvaLayer({ code, streaming, children }: FenceProps): ReactNode {
+  return renderAvaFenceNode(code, 'ava', !streaming) ?? children
+}
+
+export function apply(ctx: Context): () => void {
   ensureAvaStyles()
-  const register = (primitives as unknown as FenceExtension).registerFenceRenderer
-  const channel = typeof register === 'function' ? 'registry' : 'dom'
-  console.info(`[dsh-antv-ava] client active; fence-channel=${channel}`)
-  if (typeof register === 'function') return register('ava', renderAvaFence)
-  return installDomFenceRenderer()
+  const { slots } = ctx as Context & { slots?: FenceSlots }
+  if (!slots?.inject || !slots.register) return installDomFenceRenderer()
+  return slots.inject(slot, () => {
+    const dispose = slots.register({ name: slot, key: 'ava', id: 'dsh-antv-ava/fence/ava' }, AvaLayer)
+    console.info('[dsh-antv-ava] native fence slot active')
+    return dispose
+  })
 }
 
 export { renderAvaFence }

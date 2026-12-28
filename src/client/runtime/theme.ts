@@ -9,7 +9,7 @@ function sample(container: HTMLElement): ChartTheme {
   }
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'default'
 }
-export function useChartTheme(ref: RefObject<HTMLElement>): ChartTheme {
+export function useChartTheme(ref: RefObject<HTMLElement | null>): ChartTheme {
   const [theme, setTheme] = useState<ChartTheme>('default')
   useLayoutEffect(() => {
     const container = ref.current

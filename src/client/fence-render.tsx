@@ -49,7 +49,7 @@ function FenceFallback({ raw, reason }: { raw: string; reason?: string | undefin
       {settled && reason !== undefined && (
         <div className="dsh-antv-ava__error" role="alert">AVA fence 无法渲染：{reason}</div>
       )}
-      <CodeBlock code={`${raw}\n`} lang="ava" />
+      <CodeBlock copyLabel="复制" copiedLabel="已复制" code={`${raw}\n`} lang="ava" />
     </div>
   )
 }

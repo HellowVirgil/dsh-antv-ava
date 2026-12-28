@@ -1,10 +1,14 @@
 import { Context } from '@deepseek-ai/cordis'
+import SessionData from '@deepseek-ai/dsh-session-data-persisted'
+import SessionProjections from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import { describe, expect, it } from 'vitest'
 import * as Plugin from '../src/plugin/index.ts'
 
 async function createContext(): Promise<Context> {
   const ctx = new Context()
+  await ctx.plugin(SessionData)
+  await ctx.plugin(SessionProjections)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(Plugin)
   return ctx

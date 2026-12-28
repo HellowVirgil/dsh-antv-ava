@@ -2,7 +2,7 @@
 
 可选的 DSH 宿主分析插件，使用 AVA `4.0.0-beta.2` 和独立 DuckDB 进程。主插件负责展示；不安装本包时，旧围栏和 JSON 图表仍能使用。
 
-本包独立发布到 npm，同时保留 `v0.3.2` GitHub Release 安装附件。版本为 `0.1.2`，依赖主包 `0.3.2`。运行要求 Node.js ≥22.13。无需额外模型密钥：DSH Agent 编写查询，AVA 执行确定性计算。
+本包独立发布到 npm，同时保留 `v0.4.0` GitHub Release 安装附件。版本为 `0.2.0`，依赖主包 `0.4.0`。运行要求 Node.js 24.22.3–24.x / ≥26.13.1。无需额外模型密钥：DSH Agent 编写查询，AVA 执行确定性计算。
 
 独立 npm Trusted Publisher 已配置；`publish.yml` 使用同一 Release，先发布主包，再通过 runtime 自己的 OIDC 关系发布运行时。维护步骤见 [runtime 可信发布配置](https://github.com/HellowVirgil/dsh-antv-ava/blob/main/docs/release/runtime-trusted-publisher.md)。
 
@@ -11,8 +11,8 @@
 安装发布版本：
 
 ```bash
-dsh plugin --profile web add dsh-antv-ava@0.3.2 --ignore-scripts
-dsh plugin --profile web add dsh-antv-ava-runtime@0.1.2 --ignore-scripts
+dsh plugin --profile web add dsh-antv-ava@0.4.0 --ignore-scripts
+dsh plugin --profile web add dsh-antv-ava-runtime@0.2.0 --ignore-scripts
 ```
 
 两个包已经预编译，使用 `--ignore-scripts` 跳过当前运行时不使用的 SSH 原生优化脚本。两个包分别启用。Release 同时提供 SHA256SUMS；压缩包由 `publish.yml` 从发布 tag 构建。
@@ -43,7 +43,7 @@ config:
 
 同名附件有歧义时需提供明确的附件 ID 或原路径；`./sales.xlsx` 明确指工作区文件。文件名匹配的唯一附件优先于工作区同名文件。读取流仍受大小、摘要和取消检查约束。
 
-上传功能需要 DSH 的文件附件能力（已验证 0.2.1-rc.2）。支持时使用异步历史观察读取原始用户附件记录，因此恢复会话或上下文压缩后仍可识别；缺少历史观察服务的旧宿主只从当前派生用户消息中识别附件。
+上传功能需要 DSH 的文件附件能力（已验证 0.4.0-rc.1）。支持时使用异步历史观察读取原始用户附件记录，因此恢复会话或上下文压缩后仍可识别；缺少历史观察服务的旧宿主只从当前派生用户消息中识别附件。
 
 `storageDir` 默认为当前用户的 `~/.local/share/dsh-antv-ava`。目录权限 0700，快照文件权限 0600。每份输入复制到独立目录，防止原文件修改影响已打开的数据集。Excel 首次使用需要下载 DuckDB 官方 excel 扩展。
 
@@ -74,7 +74,7 @@ config:
 
 仓库根目录的 `pnpm run check` 同时编译本包并执行真实 CSV/JSON/XLSX 查询、会话隔离、只读访问、精度、截断、取消和回放测试。`pnpm dev` 运行真实组件与 AVA 计算结果的本地预览。
 
-已验证 DSH `0.1.0-rc.8` 和 `0.2.1-rc.2`。安装其中一个版本后，可在仓库根目录运行 `pnpm run verify:dsh`：它使用真实 DSH 工具注册器创建隔离测试上下文，验证注册、查询、叙事引用、会话归属、路由延迟加载、卸载和回放，不修改现有 profile。
+本版适配 DSH `0.4.0-rc.1`。安装该版本后，可在仓库根目录运行 `pnpm run verify:dsh`：它使用真实 DSH 工具注册器创建隔离测试上下文，验证注册、查询、叙事引用、会话归属、路由延迟加载、卸载和回放，不修改现有 profile。
 
 `pnpm run verify:dsh-uploads` 使用真实 DSH 附件存储、会话和历史观察服务，验证上传 Excel 无需复制即可查询、会话相对路径和跨会话拒绝。可通过 `AVA_TEST_DSH_BINARY` 指定支持附件的 DSH 可执行文件。
 
